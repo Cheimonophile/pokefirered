@@ -1,4 +1,5 @@
 #include "global.h"
+#include "main.h"
 #include "task.h"
 #include "help_system.h"
 #include "overworld.h"
@@ -292,32 +293,23 @@ static void DoGhostBattle(void)
     IncrementGameStat(GAME_STAT_WILD_BATTLES);
 }
 
-// Checkpoint: save just before a trainer battle, but make the saved respawn
-// point the last visited Pokemon Center rather than this spot. On Continue the
-// game warps to that Center (a full, clean map load), so a reload always lands
-// the player at safety and the fight can't be save-scummed.
-static void TryAutosaveBeforeTrainerBattle(void)
+// Queue a checkpoint save for after a trainer win, unless this is the forced
+// tutorial rival battle or we're inside the Pokemon League (so the Elite Four /
+// Champion gauntlet can't be save-scummed). The actual save is deferred until
+// the player regains field control, so it captures any rewards (badges, TMs,
+// items) handed out by the trainer's after-battle script.
+static void TryQueueAutosaveAfterTrainerWin(void)
 {
-    // Skip the forced tutorial rival battle, and never save inside the
-    // Pokemon League so the Elite Four / Champion gauntlet can't be scummed.
     if (gBattleTypeFlags & BATTLE_TYPE_FIRST_BATTLE)
         return;
     if (IsPlayerInPokemonLeague())
         return;
-    // Defensive: no Pokemon Center recorded yet (unreachable for trainer
-    // battles, since the intro sets the respawn before any of them).
-    if (gSaveBlock1Ptr->lastHealLocation.mapGroup == 0
-     && gSaveBlock1Ptr->lastHealLocation.mapNum == 0)
-        return;
 
-    gSaveBlock1Ptr->continueGameWarp = gSaveBlock1Ptr->lastHealLocation;
-    SetContinueGameWarpStatus();
-    TrySavingData(SAVE_NORMAL);
+    QueueAutosaveAfterTrainerWin();
 }
 
 static void DoTrainerBattle(void)
 {
-    TryAutosaveBeforeTrainerBattle();
     CreateBattleStartTask(GetTrainerBattleTransition(), 0);
     IncrementGameStat(GAME_STAT_TOTAL_BATTLES);
     IncrementGameStat(GAME_STAT_TRAINER_BATTLES);
@@ -965,13 +957,16 @@ static void CB2_EndTrainerBattle(void)
         }
         else if (IsPlayerDefeated(gBattleOutcome) == TRUE)
         {
-            SetMainCallback2(CB2_WhiteOut);
+            // No checkpoint save on a loss: reboot to the title so Continue
+            // reloads the player's last win.
+            DoSoftReset();
         }
         else
         {
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
             SetBattledTrainerFlag();
             QuestLogEvents_HandleEndTrainerBattle();
+            TryQueueAutosaveAfterTrainerWin();
         }
     }
 }
@@ -984,7 +979,9 @@ static void CB2_EndRematchBattle(void)
     }
     else if (IsPlayerDefeated(gBattleOutcome) == TRUE)
     {
-        SetMainCallback2(CB2_WhiteOut);
+        // No checkpoint save on a loss: reboot to the title so Continue
+        // reloads the player's last win.
+        DoSoftReset();
     }
     else
     {
@@ -992,6 +989,7 @@ static void CB2_EndRematchBattle(void)
         SetBattledTrainerFlag();
         ClearRematchStateOfLastTalked();
         ResetDeferredLinkEvent();
+        TryQueueAutosaveAfterTrainerWin();
     }
 }
 

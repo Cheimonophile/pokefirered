@@ -23,6 +23,7 @@
 #include "link.h"
 #include "link_rfu.h"
 #include "load_save.h"
+#include "save.h"
 #include "m4a.h"
 #include "map_name_popup.h"
 #include "map_preview_screen.h"
@@ -108,6 +109,10 @@ ALIGNED(4) EWRAM_DATA bool8 gExitStairsMovementDisabled = FALSE;
 static EWRAM_DATA const struct CreditsOverworldCmd *sCreditsOverworld_Script = NULL;
 static EWRAM_DATA s16 sCreditsOverworld_CmdLength = 0;
 static EWRAM_DATA s16 sCreditsOverworld_CmdIndex = 0;
+
+// Set after a trainer win; the deferred save fires once the player regains
+// field control (see TryAutosaveAfterTrainerWin / DoCB1_Overworld).
+static EWRAM_DATA bool8 sAutosaveAfterTrainerWin = FALSE;
 
 EWRAM_DATA struct LinkPlayerObjectEvent gLinkPlayerObjectEvents[4] = {};
 
@@ -1412,6 +1417,26 @@ bool32 IsUpdateLinkStateCBActive(void)
         return FALSE;
 }
 
+// Request a checkpoint save once the player is back in control of the field.
+void QueueAutosaveAfterTrainerWin(void)
+{
+    sAutosaveAfterTrainerWin = TRUE;
+}
+
+// Fired from DoCB1_Overworld when field controls are unlocked, i.e. the
+// post-battle script (defeat speech, badge/TM rewards) has finished, so the
+// save captures the fully-loaded overworld and any rewards.
+static void TryAutosaveAfterTrainerWin(void)
+{
+    if (!sAutosaveAfterTrainerWin)
+        return;
+
+    sAutosaveAfterTrainerWin = FALSE;
+    // Save at the player's real location, not any pending special warp.
+    ClearContinueGameWarpStatus();
+    TrySavingData(SAVE_NORMAL);
+}
+
 static void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
 {
     struct FieldInput fieldInput;
@@ -1423,6 +1448,7 @@ static void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
     FieldInput_HandleCancelSignpost(&fieldInput);
     if (!ArePlayerFieldControlsLocked())
     {
+        TryAutosaveAfterTrainerWin();
         if (ProcessPlayerFieldInput(&fieldInput) == TRUE)
         {
             if (gQuestLogPlaybackState == QL_PLAYBACK_STATE_RECORDING)
