@@ -14,8 +14,11 @@ code is written here — see "The matching constraint" below.
 The project has **no unit tests**. Correctness is verified by matching the original ROM.
 
 ```sh
-# One-time toolchain setup (agbcc is the period-accurate compiler, required for matching):
-git clone https://github.com/pret/agbcc && cd agbcc && ./build.sh && ./install.sh ../pokefirered
+# One-time toolchain setup (agbcc is the period-accurate compiler, required for matching).
+# This repo keeps the agbcc clone in-tree at tools/agbcc/, so install with the ../../ target:
+cd tools/agbcc && ./build.sh && ./install.sh ../../    # populates tools/agbcc/bin,include,lib
+# (If you clone agbcc fresh elsewhere, the target is the path to this repo, e.g. ../pokefirered.)
+# You also need the ARM GNU binutils on PATH (arm-none-eabi-as, arm-none-eabi-cpp), e.g. via devkitARM.
 # Project build tools (in tools/) are built automatically by the Makefile on first run.
 
 make -j$(nproc)                 # build pokefirered.gba (default: FireRed, rev0, non-modern)
