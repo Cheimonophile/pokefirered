@@ -2,6 +2,7 @@
 #include "task.h"
 #include "help_system.h"
 #include "overworld.h"
+#include "save.h"
 #include "item.h"
 #include "sound.h"
 #include "pokemon.h"
@@ -903,6 +904,14 @@ void StartTrainerBattle(void)
     ScriptContext_Stop();
 }
 
+// Force a save immediately after winning a trainer battle, except inside the
+// Pokemon League so the Elite Four / Champion gauntlet can't be save-scummed.
+static void AutosaveAfterTrainerWin(void)
+{
+    if (!IsPlayerInPokemonLeague())
+        TrySavingData(SAVE_NORMAL);
+}
+
 static void CB2_EndTrainerBattle(void)
 {
     if (sTrainerBattleMode == TRAINER_BATTLE_EARLY_RIVAL)
@@ -929,6 +938,9 @@ static void CB2_EndTrainerBattle(void)
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
             SetBattledTrainerFlag();
             QuestLogEvents_HandleEndTrainerBattle();
+            // Deliberately no autosave for the tutorial rival battle: it can be
+            // lost and still progress, so it isn't a meaningful checkpoint, and
+            // it would force the player's first save mid-intro.
         }
 
     }
@@ -947,6 +959,7 @@ static void CB2_EndTrainerBattle(void)
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
             SetBattledTrainerFlag();
             QuestLogEvents_HandleEndTrainerBattle();
+            AutosaveAfterTrainerWin();
         }
     }
 }
@@ -967,6 +980,7 @@ static void CB2_EndRematchBattle(void)
         SetBattledTrainerFlag();
         ClearRematchStateOfLastTalked();
         ResetDeferredLinkEvent();
+        AutosaveAfterTrainerWin();
     }
 }
 

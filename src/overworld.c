@@ -1220,6 +1220,27 @@ u8 GetLastUsedWarpMapType(void)
     return GetMapTypeByWarpData(&gLastUsedWarp);
 }
 
+// TRUE while the player is inside one of the Elite Four / Champion battle
+// rooms of the Pokemon League. Used to suppress saving (manual and the
+// post-trainer-battle autosave) so the gauntlet can't be save-scummed.
+bool8 IsPlayerInPokemonLeague(void)
+{
+    if (gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_POKEMON_LEAGUE_LORELEIS_ROOM))
+        return FALSE;
+
+    switch (gSaveBlock1Ptr->location.mapNum)
+    {
+    case MAP_NUM(MAP_POKEMON_LEAGUE_LORELEIS_ROOM):
+    case MAP_NUM(MAP_POKEMON_LEAGUE_BRUNOS_ROOM):
+    case MAP_NUM(MAP_POKEMON_LEAGUE_AGATHAS_ROOM):
+    case MAP_NUM(MAP_POKEMON_LEAGUE_LANCES_ROOM):
+    case MAP_NUM(MAP_POKEMON_LEAGUE_CHAMPIONS_ROOM):
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
 u8 GetLastUsedWarpMapSectionId(void)
 {
     return Overworld_GetMapHeaderByGroupAndId(gLastUsedWarp.mapGroup, gLastUsedWarp.mapNum)->regionMapSectionId;
