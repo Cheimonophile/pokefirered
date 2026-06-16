@@ -292,8 +292,32 @@ static void DoGhostBattle(void)
     IncrementGameStat(GAME_STAT_WILD_BATTLES);
 }
 
+// Checkpoint: save just before a trainer battle, but make the saved respawn
+// point the last visited Pokemon Center rather than this spot. On Continue the
+// game warps to that Center (a full, clean map load), so a reload always lands
+// the player at safety and the fight can't be save-scummed.
+static void TryAutosaveBeforeTrainerBattle(void)
+{
+    // Skip the forced tutorial rival battle, and never save inside the
+    // Pokemon League so the Elite Four / Champion gauntlet can't be scummed.
+    if (gBattleTypeFlags & BATTLE_TYPE_FIRST_BATTLE)
+        return;
+    if (IsPlayerInPokemonLeague())
+        return;
+    // Defensive: no Pokemon Center recorded yet (unreachable for trainer
+    // battles, since the intro sets the respawn before any of them).
+    if (gSaveBlock1Ptr->lastHealLocation.mapGroup == 0
+     && gSaveBlock1Ptr->lastHealLocation.mapNum == 0)
+        return;
+
+    gSaveBlock1Ptr->continueGameWarp = gSaveBlock1Ptr->lastHealLocation;
+    SetContinueGameWarpStatus();
+    TrySavingData(SAVE_NORMAL);
+}
+
 static void DoTrainerBattle(void)
 {
+    TryAutosaveBeforeTrainerBattle();
     CreateBattleStartTask(GetTrainerBattleTransition(), 0);
     IncrementGameStat(GAME_STAT_TOTAL_BATTLES);
     IncrementGameStat(GAME_STAT_TRAINER_BATTLES);
@@ -904,14 +928,6 @@ void StartTrainerBattle(void)
     ScriptContext_Stop();
 }
 
-// Force a save immediately after winning a trainer battle, except inside the
-// Pokemon League so the Elite Four / Champion gauntlet can't be save-scummed.
-static void AutosaveAfterTrainerWin(void)
-{
-    if (!IsPlayerInPokemonLeague())
-        TrySavingData(SAVE_NORMAL);
-}
-
 static void CB2_EndTrainerBattle(void)
 {
     if (sTrainerBattleMode == TRAINER_BATTLE_EARLY_RIVAL)
@@ -938,9 +954,6 @@ static void CB2_EndTrainerBattle(void)
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
             SetBattledTrainerFlag();
             QuestLogEvents_HandleEndTrainerBattle();
-            // Deliberately no autosave for the tutorial rival battle: it can be
-            // lost and still progress, so it isn't a meaningful checkpoint, and
-            // it would force the player's first save mid-intro.
         }
 
     }
@@ -959,7 +972,6 @@ static void CB2_EndTrainerBattle(void)
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
             SetBattledTrainerFlag();
             QuestLogEvents_HandleEndTrainerBattle();
-            AutosaveAfterTrainerWin();
         }
     }
 }
@@ -980,7 +992,6 @@ static void CB2_EndRematchBattle(void)
         SetBattledTrainerFlag();
         ClearRematchStateOfLastTalked();
         ResetDeferredLinkEvent();
-        AutosaveAfterTrainerWin();
     }
 }
 
