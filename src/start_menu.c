@@ -93,6 +93,8 @@ static bool8 StartCB_Save2(void);
 static void StartMenu_PrepareForSave(void);
 static u8 RunSaveDialogCB(void);
 static void task50_save_game(u8 taskId);
+static void Task_AutosaveGame(u8 taskId);
+static u8 SaveDialogCB_PrintAutosaveText(void);
 static u8 SaveDialogCB_PrintAskSaveText(void);
 static u8 SaveDialogCB_AskSavePrintYesNoMenu(void);
 static u8 SaveDialogCB_AskSaveHandleInput(void);
@@ -656,6 +658,39 @@ static void task50_save_game(u8 taskId)
     RestoreHelpContext();
 }
 
+// Autosave entry point: shows the normal save screen ("SAVING…" + "PLAYER saved
+// the game!") and saves, but skips the "Would you like to save?" prompt so it
+// runs automatically. Unlike Field_AskSaveTheGame this is fired from the field
+// loop (not a script), so the caller must have locked field controls / frozen
+// object events; Task_AutosaveGame releases them when the save screen finishes.
+void Field_SaveGameNoPrompt(void)
+{
+    BackupHelpContext();
+    SetHelpContext(HELPCONTEXT_SAVE);
+    SaveMapView();
+    sSaveDialogCB = SaveDialogCB_PrintAutosaveText;
+    sSaveDialogIsPrinting = FALSE;
+    CreateTask(Task_AutosaveGame, 80);
+}
+
+// Like task50_save_game, but unlocks field controls instead of enabling script
+// context (the autosave is triggered from DoCB1_Overworld, not a running script).
+static void Task_AutosaveGame(u8 taskId)
+{
+    switch (RunSaveDialogCB())
+    {
+    case SAVECB_RETURN_CONTINUE:
+        return;
+    default: // OKAY / CANCEL / ERROR (CANCEL can't happen: no prompt)
+        break;
+    }
+    DestroyTask(taskId);
+    ClearDialogWindowAndFrameToTransparent(0, TRUE);
+    ClearPlayerHeldMovementAndUnfreezeObjectEvents();
+    UnlockPlayerFieldControls();
+    RestoreHelpContext();
+}
+
 static void CloseSaveMessageWindow(void)
 {
     ClearDialogWindowAndFrame(0, TRUE);
@@ -707,6 +742,17 @@ static bool8 SaveDialog_Wait60FramesThenCheckAButtonHeld(void)
         sSaveDialogDelay--;
         return FALSE;
     }
+}
+
+// Like SaveDialogCB_PrintAskSaveText but with no prompt: draw the save-stats box,
+// then go straight to the "SAVING…" message and the real save. PrintSaveStats()
+// must run here so the CloseSaveStatsWindow_ in the success/error path is balanced.
+static u8 SaveDialogCB_PrintAutosaveText(void)
+{
+    PrintSaveStats();
+    SaveQuestLogData();
+    PrintSaveTextWithFollowupFunc(gText_SavingDontTurnOffThePower, SaveDialogCB_DoSave);
+    return SAVECB_RETURN_CONTINUE;
 }
 
 static u8 SaveDialogCB_PrintAskSaveText(void)

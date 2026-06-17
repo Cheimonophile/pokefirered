@@ -23,7 +23,6 @@
 #include "link.h"
 #include "link_rfu.h"
 #include "load_save.h"
-#include "save.h"
 #include "m4a.h"
 #include "map_name_popup.h"
 #include "map_preview_screen.h"
@@ -1425,16 +1424,22 @@ void QueueAutosaveAfterTrainerWin(void)
 
 // Fired from DoCB1_Overworld when field controls are unlocked, i.e. the
 // post-battle script (defeat speech, badge/TM rewards) has finished, so the
-// save captures the fully-loaded overworld and any rewards.
-static void TryAutosaveAfterTrainerWin(void)
+// save captures the fully-loaded overworld and any rewards. Shows the normal
+// save screen ("SAVING…" + "PLAYER saved the game!") while saving; the screen
+// runs as a task that releases the field controls / object events we lock here.
+// Returns TRUE when it has taken over the field for the save screen.
+static bool8 TryAutosaveAfterTrainerWin(void)
 {
     if (!sAutosaveAfterTrainerWin)
-        return;
+        return FALSE;
 
     sAutosaveAfterTrainerWin = FALSE;
     // Save at the player's real location, not any pending special warp.
     ClearContinueGameWarpStatus();
-    TrySavingData(SAVE_NORMAL);
+    FreezeObjectEvents();
+    LockPlayerFieldControls();
+    Field_SaveGameNoPrompt();
+    return TRUE;
 }
 
 static void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
@@ -1448,8 +1453,11 @@ static void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
     FieldInput_HandleCancelSignpost(&fieldInput);
     if (!ArePlayerFieldControlsLocked())
     {
-        TryAutosaveAfterTrainerWin();
-        if (ProcessPlayerFieldInput(&fieldInput) == TRUE)
+        if (TryAutosaveAfterTrainerWin() == TRUE)
+        {
+            // The save screen has taken over the field this frame.
+        }
+        else if (ProcessPlayerFieldInput(&fieldInput) == TRUE)
         {
             if (gQuestLogPlaybackState == QL_PLAYBACK_STATE_RECORDING)
                 QL_RecordFieldInput(&gFieldInputRecord);
