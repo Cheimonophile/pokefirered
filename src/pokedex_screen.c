@@ -20,6 +20,7 @@
 #include "constants/sound.h"
 #include "pokedex_area_markers.h"
 #include "field_specials.h"
+#include "random.h"
 
 #define TAG_AREA_MARKERS 2001
 
@@ -3284,6 +3285,50 @@ static u8 DexScreen_LookUpCategoryBySpecies(u16 species)
         }
     }
     return TRUE;
+}
+
+// Returns a different species from the same Pokédex habitat as `species`, chosen
+// deterministically by mixing the species' position within the habitat with `seed` (the
+// player's Trainer ID) through the seeded LCG. If `species` is not listed in any habitat, it
+// is returned unchanged.
+u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u16 seed)
+{
+    int i, j, k, idx;
+    int category = -1, flatIndex = 0, total = 0, target;
+    u32 rng;
+
+    for (i = 0; i < NELEMS(gDexCategories); i++)
+    {
+        idx = 0;
+        for (j = 0; j < gDexCategories[i].count; j++)
+            for (k = 0; k < gDexCategories[i].page[j].count; k++, idx++)
+                if (gDexCategories[i].page[j].species[k] == species)
+                {
+                    category = i;
+                    flatIndex = idx;
+                }
+        if (category == i)
+        {
+            total = idx;
+            break;
+        }
+    }
+
+    if (category < 0 || total == 0)
+        return species;
+
+    // Two LCG steps give good per-species scatter; flatIndex differentiates each species in
+    // the habitat, seed (Trainer ID) differentiates each save.
+    rng = ISO_RANDOMIZE2(ISO_RANDOMIZE1(seed + flatIndex));
+    target = (rng >> 16) % total;
+
+    idx = 0;
+    for (j = 0; j < gDexCategories[category].count; j++)
+        for (k = 0; k < gDexCategories[category].page[j].count; k++, idx++)
+            if (idx == target)
+                return gDexCategories[category].page[j].species[k];
+
+    return species;
 }
 
 static u8 DexScreen_PageNumberToRenderablePages(u16 page)

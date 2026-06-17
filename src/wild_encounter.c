@@ -13,6 +13,7 @@
 #include "script.h"
 #include "link.h"
 #include "quest_log.h"
+#include "pokedex_screen.h"
 #include "constants/maps.h"
 #include "constants/abilities.h"
 #include "constants/items.h"
@@ -256,6 +257,12 @@ static void GenerateWildMon(u16 species, u8 level, u8 slot)
     u32 personality;
     s8 chamber;
     ZeroEnemyPartyMons();
+    if (species != SPECIES_UNOWN)
+    {
+        u16 tidSeed = gSaveBlock2Ptr->playerTrainerId[0]
+                    | (gSaveBlock2Ptr->playerTrainerId[1] << 8);
+        species = DexScreen_GetHabitatSiblingSpecies(species, tidSeed);
+    }
     species = GetWildBaseSpecies(species);
     level = 1;
     if (species != SPECIES_UNOWN)
