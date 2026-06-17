@@ -1,7 +1,9 @@
 #include "global.h"
+#include "main.h"
 #include "task.h"
 #include "help_system.h"
 #include "overworld.h"
+#include "save.h"
 #include "item.h"
 #include "sound.h"
 #include "pokemon.h"
@@ -289,6 +291,21 @@ static void DoGhostBattle(void)
     SetMonData(&gEnemyParty[0], MON_DATA_NICKNAME, gText_Ghost);
     IncrementGameStat(GAME_STAT_TOTAL_BATTLES);
     IncrementGameStat(GAME_STAT_WILD_BATTLES);
+}
+
+// Queue a checkpoint save for after a trainer win, unless this is the forced
+// tutorial rival battle or we're inside the Pokemon League (so the Elite Four /
+// Champion gauntlet can't be save-scummed). The actual save is deferred until
+// the player regains field control, so it captures any rewards (badges, TMs,
+// items) handed out by the trainer's after-battle script.
+static void TryQueueAutosaveAfterTrainerWin(void)
+{
+    if (gBattleTypeFlags & BATTLE_TYPE_FIRST_BATTLE)
+        return;
+    if (IsPlayerInPokemonLeague())
+        return;
+
+    QueueAutosaveAfterTrainerWin();
 }
 
 static void DoTrainerBattle(void)
@@ -940,13 +957,16 @@ static void CB2_EndTrainerBattle(void)
         }
         else if (IsPlayerDefeated(gBattleOutcome) == TRUE)
         {
-            SetMainCallback2(CB2_WhiteOut);
+            // No checkpoint save on a loss: reboot to the title so Continue
+            // reloads the player's last win.
+            DoSoftReset();
         }
         else
         {
             SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
             SetBattledTrainerFlag();
             QuestLogEvents_HandleEndTrainerBattle();
+            TryQueueAutosaveAfterTrainerWin();
         }
     }
 }
@@ -959,7 +979,9 @@ static void CB2_EndRematchBattle(void)
     }
     else if (IsPlayerDefeated(gBattleOutcome) == TRUE)
     {
-        SetMainCallback2(CB2_WhiteOut);
+        // No checkpoint save on a loss: reboot to the title so Continue
+        // reloads the player's last win.
+        DoSoftReset();
     }
     else
     {
@@ -967,6 +989,7 @@ static void CB2_EndRematchBattle(void)
         SetBattledTrainerFlag();
         ClearRematchStateOfLastTalked();
         ResetDeferredLinkEvent();
+        TryQueueAutosaveAfterTrainerWin();
     }
 }
 

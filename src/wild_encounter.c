@@ -34,6 +34,9 @@ struct WildEncounterData
 static EWRAM_DATA struct WildEncounterData sWildEncounterData = {};
 static EWRAM_DATA bool8 sWildEncountersDisabled = FALSE;
 
+extern const struct Evolution gEvolutionTable[][EVOS_PER_MON];
+
+static u16 GetWildBaseSpecies(u16 species);
 static bool8 UnlockedTanobyOrAreNotInTanoby(void);
 static u32 GenerateUnownPersonalityByLetter(u8 letter);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
@@ -223,11 +226,38 @@ static bool8 UnlockedTanobyOrAreNotInTanoby(void)
     return FALSE;
 }
 
+// Walks the evolution table backwards to find the earliest pre-evolution of a species,
+// so wild encounters always appear as their base ("first") form (e.g. Pikachu -> Pichu).
+static u16 GetWildBaseSpecies(u16 species)
+{
+    u16 i, j;
+    bool8 found;
+    do
+    {
+        found = FALSE;
+        for (i = 1; i < NUM_SPECIES && !found; i++)
+        {
+            for (j = 0; j < EVOS_PER_MON; j++)
+            {
+                if (gEvolutionTable[i][j].targetSpecies == species)
+                {
+                    species = i;
+                    found = TRUE;
+                    break;
+                }
+            }
+        }
+    } while (found);
+    return species;
+}
+
 static void GenerateWildMon(u16 species, u8 level, u8 slot)
 {
     u32 personality;
     s8 chamber;
     ZeroEnemyPartyMons();
+    species = GetWildBaseSpecies(species);
+    level = 1;
     if (species != SPECIES_UNOWN)
     {
         CreateMonWithNature(&gEnemyParty[0], species, level, USE_RANDOM_IVS, Random() % NUM_NATURES);
