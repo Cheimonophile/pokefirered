@@ -25,6 +25,7 @@
 #include "field_screen_effect.h"
 #include "field_message_box.h"
 #include "vs_seeker.h"
+#include "wild_encounter.h"
 #include "battle.h"
 #include "battle_transition.h"
 #include "battle_controllers.h"
@@ -256,6 +257,7 @@ static void DoStandardWildBattle(void)
     CreateBattleStartTask(GetWildBattleTransition(), 0);
     IncrementGameStat(GAME_STAT_TOTAL_BATTLES);
     IncrementGameStat(GAME_STAT_WILD_BATTLES);
+    IncrementWildEncounterCount();
 }
 
 void StartRoamerBattle(void)
