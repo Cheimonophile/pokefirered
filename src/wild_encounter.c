@@ -40,6 +40,7 @@ static u16 GetWildBaseSpecies(u16 species);
 static bool8 UnlockedTanobyOrAreNotInTanoby(void);
 static u32 GenerateUnownPersonalityByLetter(u8 letter);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
+static bool8 IsWildLevelAllowedByEncounterCount(u8 level);
 static void ApplyFluteEncounterRateMod(u32 *rate);
 static u8 GetFluteEncounterRateModType(void);
 static void ApplyCleanseTagEncounterRateMod(u32 *rate);
@@ -320,6 +321,8 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
         break;
     }
     level = ChooseWildMonLevel(&info->wildPokemon[slot]);
+    if (!IsWildLevelAllowedByEncounterCount(level))
+        return FALSE;
     if (flags == WILD_CHECK_REPEL && !IsWildLevelAllowedByRepel(level))
     {
         return FALSE;
@@ -328,12 +331,18 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
     return TRUE;
 }
 
-static u16 GenerateFishingEncounter(const struct WildPokemonInfo * info, u8 rod)
+// Rolls the Pokemon that bites. Returns FALSE, creating nothing, if its
+// original level is blocked by the wild encounter count.
+bool8 TryGenerateFishingWildMon(u8 rod)
 {
+    const struct WildPokemonInfo * info = gWildMonHeaders[GetCurrentMapWildMonHeaderId()].fishingMonsInfo;
     u8 slot = ChooseWildMonIndex_Fishing(rod);
     u8 level = ChooseWildMonLevel(&info->wildPokemon[slot]);
+
+    if (!IsWildLevelAllowedByEncounterCount(level))
+        return FALSE;
     GenerateWildMon(info->wildPokemon[slot].species, level, slot);
-    return info->wildPokemon[slot].species;
+    return TRUE;
 }
 
 static bool8 DoWildEncounterRateDiceRoll(u16 encounterRate)
@@ -518,8 +527,8 @@ bool8 SweetScentWildEncounter(void)
             if (gWildMonHeaders[headerId].landMonsInfo == NULL)
                 return FALSE;
 
-            TryGenerateWildMon(gWildMonHeaders[headerId].landMonsInfo, WILD_AREA_LAND, 0);
-
+            if (TryGenerateWildMon(gWildMonHeaders[headerId].landMonsInfo, WILD_AREA_LAND, 0) != TRUE)
+                return FALSE;
             StartWildBattle();
             return TRUE;
         }
@@ -534,7 +543,8 @@ bool8 SweetScentWildEncounter(void)
             if (gWildMonHeaders[headerId].waterMonsInfo == NULL)
                 return FALSE;
 
-            TryGenerateWildMon(gWildMonHeaders[headerId].waterMonsInfo, WILD_AREA_WATER, 0);
+            if (TryGenerateWildMon(gWildMonHeaders[headerId].waterMonsInfo, WILD_AREA_WATER, 0) != TRUE)
+                return FALSE;
             StartWildBattle();
             return TRUE;
         }
@@ -553,9 +563,8 @@ bool8 DoesCurrentMapHaveFishingMons(void)
     return TRUE;
 }
 
-void FishingWildEncounter(u8 rod)
+void FishingWildEncounter(void)
 {
-    GenerateFishingEncounter(gWildMonHeaders[GetCurrentMapWildMonHeaderId()].fishingMonsInfo, rod);
     IncrementGameStat(GAME_STAT_FISHING_CAPTURES);
     StartWildBattle();
 }
@@ -656,6 +665,15 @@ static bool8 IsWildLevelAllowedByRepel(u8 wildLevel)
     }
 
     return FALSE;
+}
+
+// Blocks a wild Pokemon whose original level is at or below the wild encounter count.
+// Safari Zone and Pokemon Tower ghost battles don't raise the count, so they aren't blocked.
+static bool8 IsWildLevelAllowedByEncounterCount(u8 level)
+{
+    if (!IsStandardWildBattleArea())
+        return TRUE;
+    return level > gSaveBlock1Ptr->wildEncounterCount;
 }
 
 static void ApplyFluteEncounterRateMod(u32 *encounterRate)

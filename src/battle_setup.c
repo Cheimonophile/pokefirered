@@ -247,6 +247,14 @@ void StartWildBattle(void)
         DoStandardWildBattle();
 }
 
+// TRUE when StartWildBattle() here would start an ordinary wild battle,
+// rather than a Safari Zone battle or a Pokemon Tower ghost battle.
+bool8 IsStandardWildBattleArea(void)
+{
+    return !GetSafariZoneFlag()
+        && !CheckSilphScopeInPokemonTower(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum);
+}
+
 static void DoStandardWildBattle(void)
 {
     LockPlayerFieldControls();

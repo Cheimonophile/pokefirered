@@ -1782,7 +1782,7 @@ static bool8 Fishing6(struct Task *task)
     task->tStep++;
     bite = FALSE;
 
-    if (!DoesCurrentMapHaveFishingMons() || Random() & 1)
+    if (!DoesCurrentMapHaveFishingMons() || Random() & 1 || !TryGenerateFishingWildMon(task->tFishingRod))
     {
         task->tStep = FISHING_NO_BITE;
     }
@@ -1880,7 +1880,7 @@ static bool8 Fishing11(struct Task *task)
     {
         gPlayerAvatar.preventStep = FALSE;
         UnlockPlayerFieldControls();
-        FishingWildEncounter(task->tFishingRod);
+        FishingWildEncounter();
         DestroyTask(FindTaskIdByFunc(Task_Fishing));
     }
     return FALSE;
