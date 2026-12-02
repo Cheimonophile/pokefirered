@@ -10,6 +10,16 @@
 
 #define NUM_ALTERING_CAVE_TABLES 9
 
+// A map's encounter tables
+enum
+{
+    WILD_AREA_LAND,
+    WILD_AREA_WATER,
+    WILD_AREA_ROCKS,
+    WILD_AREA_FISHING,
+    NUM_WILD_AREAS
+};
+
 struct WildPokemon
 {
     u8 minLevel;
@@ -37,6 +47,7 @@ extern const struct WildPokemonHeader gWildMonHeaders[];
 
 void DisableWildEncounters(bool8 disabled);
 void IncrementWildEncounterCount(void);
+bool8 GetCurrentMapWildBattlesLeft(u8 area, u8 *battlesLeft);
 bool8 StandardWildEncounter(u32 currMetatileAttrs, u16 previousMetaTileBehavior);
 bool8 SweetScentWildEncounter(void);
 bool8 DoesCurrentMapHaveFishingMons(void);

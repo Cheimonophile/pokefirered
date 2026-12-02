@@ -34,6 +34,7 @@
 #include "option_menu.h"
 #include "save_menu_util.h"
 #include "help_system.h"
+#include "wild_encounter.h"
 #include "constants/songs.h"
 #include "constants/field_weather.h"
 #include "sloopsvc.h"
@@ -138,7 +139,7 @@ static const struct WindowTemplate sSafariZoneStatsWindowTemplate = {
     .baseBlock = 0x008
 };
 
-// Its tiles start where the Safari Zone box's end, so both can be shown at once.
+// The height is set when drawing: one line for the gate, plus one per encounter table.
 static const struct WindowTemplate sWildEncounterCountWindowTemplate = {
     .bg = 0,
     .tilemapLeft = 1,
@@ -146,10 +147,22 @@ static const struct WindowTemplate sWildEncounterCountWindowTemplate = {
     .width = 10,
     .height = 2,
     .paletteNum = 15,
-    .baseBlock = 0x030
+    .baseBlock = 0x008
 };
 
-static const u8 sText_GateLevel[] = _("GATE LV  {STR_VAR_1}");
+static const u8 sText_GateLevel[] = _("GATE LV");
+static const u8 sText_WildAreaLand[] = _("LAND");
+static const u8 sText_WildAreaSurf[] = _("SURF");
+static const u8 sText_WildAreaRock[] = _("ROCK");
+static const u8 sText_WildAreaFish[] = _("FISH");
+static const u8 sText_BattlesLeft[] = _("{STR_VAR_1} LEFT");
+
+static const u8 *const sWildAreaLabels[NUM_WILD_AREAS] = {
+    [WILD_AREA_LAND]    = sText_WildAreaLand,
+    [WILD_AREA_WATER]   = sText_WildAreaSurf,
+    [WILD_AREA_ROCKS]   = sText_WildAreaRock,
+    [WILD_AREA_FISHING] = sText_WildAreaFish,
+};
 
 static const u8 *const sStartMenuDescPointers[] = {
     gStartMenuDesc_Pokedex,
@@ -294,19 +307,53 @@ static void DestroySafariZoneStatsWindow(void)
     }
 }
 
+// Prints the label at the left of the line and the value against its right edge.
+static void PrintWildEncounterCountLine(u8 line, const u8 *label, const u8 *value)
+{
+    u8 width = GetWindowAttribute(sWildEncounterCountWindowId, WINDOW_WIDTH) * 8;
+    u8 y = 1 + line * 16;
+
+    AddTextPrinterParameterized(sWildEncounterCountWindowId, FONT_NORMAL, label, 4, y, TEXT_SKIP_DRAW, NULL);
+    AddTextPrinterParameterized(sWildEncounterCountWindowId, FONT_NORMAL, value, width - 4 - GetStringWidth(FONT_NORMAL, value, 0), y, TEXT_SKIP_DRAW, NULL);
+}
+
 static void DrawWildEncounterCountWindow(void)
 {
     struct WindowTemplate template = sWildEncounterCountWindowTemplate;
+    bool8 hasArea[NUM_WILD_AREAS];
+    u8 battlesLeft[NUM_WILD_AREAS];
+    u8 area, line, numLines = 1;
 
-    // In the Safari Zone, sit directly below the steps/balls box.
+    for (area = 0; area < NUM_WILD_AREAS; area++)
+    {
+        hasArea[area] = GetCurrentMapWildBattlesLeft(area, &battlesLeft[area]);
+        if (hasArea[area])
+            numLines++;
+    }
+    template.height = numLines * 2;
+
+    // In the Safari Zone, sit directly below the steps/balls box, with tiles after its tiles.
     if (GetSafariZoneFlag())
+    {
         template.tilemapTop += sSafariZoneStatsWindowTemplate.height + 2;
+        template.baseBlock += sSafariZoneStatsWindowTemplate.width * sSafariZoneStatsWindowTemplate.height;
+    }
     sWildEncounterCountWindowId = AddWindow(&template);
     PutWindowTilemap(sWildEncounterCountWindowId);
     DrawStdWindowFrame(sWildEncounterCountWindowId, FALSE);
-    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock1Ptr->wildEncounterCount, STR_CONV_MODE_RIGHT_ALIGN, 3);
-    StringExpandPlaceholders(gStringVar4, sText_GateLevel);
-    AddTextPrinterParameterized(sWildEncounterCountWindowId, FONT_NORMAL, gStringVar4, 4, 1, 0xFF, NULL);
+
+    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock1Ptr->wildEncounterCount, STR_CONV_MODE_LEFT_ALIGN, 3);
+    PrintWildEncounterCountLine(0, sText_GateLevel, gStringVar1);
+    line = 1;
+    for (area = 0; area < NUM_WILD_AREAS; area++)
+    {
+        if (hasArea[area])
+        {
+            ConvertIntToDecimalStringN(gStringVar1, battlesLeft[area], STR_CONV_MODE_LEFT_ALIGN, 3);
+            StringExpandPlaceholders(gStringVar4, sText_BattlesLeft);
+            PrintWildEncounterCountLine(line++, sWildAreaLabels[area], gStringVar4);
+        }
+    }
     CopyWindowToVram(sWildEncounterCountWindowId, COPYWIN_GFX);
 }
 

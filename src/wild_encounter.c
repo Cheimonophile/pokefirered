@@ -293,14 +293,6 @@ u8 GetUnownLetterByPersonalityLoByte(u32 personality)
     return GET_UNOWN_LETTER(personality);
 }
 
-enum
-{
-    WILD_AREA_LAND,
-    WILD_AREA_WATER,
-    WILD_AREA_ROCKS,
-    WILD_AREA_FISHING,
-};
-
 #define WILD_CHECK_REPEL    0x1
 #define WILD_CHECK_KEEN_EYE 0x2
 
@@ -674,6 +666,51 @@ static bool8 IsWildLevelAllowedByEncounterCount(u8 level)
     if (!IsStandardWildBattleArea())
         return TRUE;
     return level > gSaveBlock1Ptr->wildEncounterCount;
+}
+
+// For one of the current map's encounter tables (WILD_AREA_*): how many more wild battles
+// until the wild encounter count blocks every Pokemon in it. Returns FALSE, with nothing
+// to show, if the map has no such table or the level gate doesn't apply here.
+bool8 GetCurrentMapWildBattlesLeft(u8 area, u8 *battlesLeft)
+{
+    u16 headerId = GetCurrentMapWildMonHeaderId();
+    const struct WildPokemonInfo * info;
+    u8 count, i, maxLevel = 0;
+
+    if (headerId == HEADER_NONE || !IsStandardWildBattleArea())
+        return FALSE;
+    switch (area)
+    {
+    case WILD_AREA_LAND:
+        info = gWildMonHeaders[headerId].landMonsInfo;
+        count = LAND_WILD_COUNT;
+        break;
+    case WILD_AREA_WATER:
+        info = gWildMonHeaders[headerId].waterMonsInfo;
+        count = WATER_WILD_COUNT;
+        break;
+    case WILD_AREA_ROCKS:
+        info = gWildMonHeaders[headerId].rockSmashMonsInfo;
+        count = ROCK_WILD_COUNT;
+        break;
+    default:
+        info = gWildMonHeaders[headerId].fishingMonsInfo;
+        count = FISH_WILD_COUNT;
+        break;
+    }
+    if (info == NULL)
+        return FALSE;
+    // Check both bounds: ChooseWildMonLevel accepts them in either order.
+    for (i = 0; i < count; i++)
+    {
+        maxLevel = max(maxLevel, info->wildPokemon[i].minLevel);
+        maxLevel = max(maxLevel, info->wildPokemon[i].maxLevel);
+    }
+    if (maxLevel > gSaveBlock1Ptr->wildEncounterCount)
+        *battlesLeft = maxLevel - gSaveBlock1Ptr->wildEncounterCount;
+    else
+        *battlesLeft = 0;
+    return TRUE;
 }
 
 static void ApplyFluteEncounterRateMod(u32 *encounterRate)
