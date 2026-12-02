@@ -66,6 +66,7 @@ static EWRAM_DATA u8 sNumStartMenuItems = 0;
 static EWRAM_DATA u8 sStartMenuOrder[MAX_STARTMENU_ITEMS] = {};
 static EWRAM_DATA s8 sDrawStartMenuState[2] = {};
 static EWRAM_DATA u8 sSafariZoneStatsWindowId = 0;
+static EWRAM_DATA u8 sWildEncounterCountWindowId = 0;
 static ALIGNED(4) EWRAM_DATA u8 sSaveStatsWindowId = 0;
 
 static u8 (*sSaveDialogCB)(void);
@@ -136,6 +137,19 @@ static const struct WindowTemplate sSafariZoneStatsWindowTemplate = {
     .paletteNum = 15,
     .baseBlock = 0x008
 };
+
+// Its tiles start where the Safari Zone box's end, so both can be shown at once.
+static const struct WindowTemplate sWildEncounterCountWindowTemplate = {
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 1,
+    .width = 10,
+    .height = 2,
+    .paletteNum = 15,
+    .baseBlock = 0x030
+};
+
+static const u8 sText_GateLevel[] = _("GATE LV  {STR_VAR_1}");
 
 static const u8 *const sStartMenuDescPointers[] = {
     gStartMenuDesc_Pokedex,
@@ -280,6 +294,36 @@ static void DestroySafariZoneStatsWindow(void)
     }
 }
 
+static void DrawWildEncounterCountWindow(void)
+{
+    struct WindowTemplate template = sWildEncounterCountWindowTemplate;
+
+    // In the Safari Zone, sit directly below the steps/balls box.
+    if (GetSafariZoneFlag())
+        template.tilemapTop += sSafariZoneStatsWindowTemplate.height + 2;
+    sWildEncounterCountWindowId = AddWindow(&template);
+    PutWindowTilemap(sWildEncounterCountWindowId);
+    DrawStdWindowFrame(sWildEncounterCountWindowId, FALSE);
+    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock1Ptr->wildEncounterCount, STR_CONV_MODE_RIGHT_ALIGN, 3);
+    StringExpandPlaceholders(gStringVar4, sText_GateLevel);
+    AddTextPrinterParameterized(sWildEncounterCountWindowId, FONT_NORMAL, gStringVar4, 4, 1, 0xFF, NULL);
+    CopyWindowToVram(sWildEncounterCountWindowId, COPYWIN_GFX);
+}
+
+static void DestroyWildEncounterCountWindow(void)
+{
+    ClearStdWindowAndFrameToTransparent(sWildEncounterCountWindowId, FALSE);
+    CopyWindowToVram(sWildEncounterCountWindowId, COPYWIN_GFX);
+    RemoveWindow(sWildEncounterCountWindowId);
+}
+
+// Removes the boxes drawn beside the start menu.
+static void DestroyStartMenuStatsWindows(void)
+{
+    DestroySafariZoneStatsWindow();
+    DestroyWildEncounterCountWindow();
+}
+
 static s8 PrintStartMenuItems(s8 *cursor_p, u8 nitems)
 {
     s16 i = *cursor_p;
@@ -324,6 +368,7 @@ static s8 DoDrawStartMenu(void)
     case 3:
         if (GetSafariZoneFlag())
             DrawSafariZoneStatsWindow();
+        DrawWildEncounterCountWindow();
         sDrawStartMenuState[0]++;
         break;
     case 4:
@@ -441,7 +486,7 @@ static bool8 StartCB_HandleInput(void)
     }
     if (JOY_NEW(B_BUTTON | START_BUTTON))
     {
-        DestroySafariZoneStatsWindow();
+        DestroyStartMenuStatsWindows();
         DestroyHelpMessageWindow_();
         CloseStartMenu();
         return TRUE;
@@ -473,7 +518,7 @@ static bool8 StartMenuPokedexCallback(void)
     {
         IncrementGameStat(GAME_STAT_CHECKED_POKEDEX);
         PlayRainStoppingSoundEffect();
-        DestroySafariZoneStatsWindow();
+        DestroyStartMenuStatsWindows();
         CleanupOverworldWindowsAndTilemaps();
         SetMainCallback2(CB2_OpenPokedexFromStartMenu);
         return TRUE;
@@ -486,7 +531,7 @@ static bool8 StartMenuPokemonCallback(void)
     if (!gPaletteFade.active)
     {
         PlayRainStoppingSoundEffect();
-        DestroySafariZoneStatsWindow();
+        DestroyStartMenuStatsWindows();
         CleanupOverworldWindowsAndTilemaps();
         SetMainCallback2(CB2_PartyMenuFromStartMenu);
         return TRUE;
@@ -499,7 +544,7 @@ static bool8 StartMenuBagCallback(void)
     if (!gPaletteFade.active)
     {
         PlayRainStoppingSoundEffect();
-        DestroySafariZoneStatsWindow();
+        DestroyStartMenuStatsWindows();
         CleanupOverworldWindowsAndTilemaps();
         SetMainCallback2(CB2_BagMenuFromStartMenu);
         return TRUE;
@@ -512,7 +557,7 @@ static bool8 StartMenuPlayerCallback(void)
     if (!gPaletteFade.active)
     {
         PlayRainStoppingSoundEffect();
-        DestroySafariZoneStatsWindow();
+        DestroyStartMenuStatsWindows();
         CleanupOverworldWindowsAndTilemaps();
         ShowPlayerTrainerCard(CB2_ReturnToFieldWithOpenMenu);
         return TRUE;
@@ -522,6 +567,9 @@ static bool8 StartMenuPlayerCallback(void)
 
 static bool8 StartMenuSaveCallback(void)
 {
+    // The save stats box uses the same corner, so clear ours first.
+    // Cancelling the save redraws the menu, which brings it back.
+    DestroyStartMenuStatsWindows();
     sStartMenuCallback = StartCB_Save1;
     return FALSE;
 }
@@ -531,7 +579,7 @@ static bool8 StartMenuOptionCallback(void)
     if (!gPaletteFade.active)
     {
         PlayRainStoppingSoundEffect();
-        DestroySafariZoneStatsWindow();
+        DestroyStartMenuStatsWindows();
         CleanupOverworldWindowsAndTilemaps();
         SetMainCallback2(CB2_OptionsMenuFromStartMenu);
         gMain.savedCallback = CB2_ReturnToFieldWithOpenMenu;
@@ -542,7 +590,7 @@ static bool8 StartMenuOptionCallback(void)
 
 static bool8 StartMenuExitCallback(void)
 {
-    DestroySafariZoneStatsWindow();
+    DestroyStartMenuStatsWindows();
     DestroyHelpMessageWindow_();
     CloseStartMenu();
     return TRUE;
@@ -550,7 +598,7 @@ static bool8 StartMenuExitCallback(void)
 
 static bool8 StartMenuSafariZoneRetireCallback(void)
 {
-    DestroySafariZoneStatsWindow();
+    DestroyStartMenuStatsWindows();
     DestroyHelpMessageWindow_();
     CloseStartMenu();
     SafariZoneRetirePrompt();
@@ -563,6 +611,7 @@ static bool8 StartMenuLinkPlayerCallback(void)
     if (!gPaletteFade.active)
     {
         PlayRainStoppingSoundEffect();
+        DestroyStartMenuStatsWindows();
         CleanupOverworldWindowsAndTilemaps();
         ShowTrainerCardInLink(gLocalLinkPlayerId, CB2_ReturnToFieldWithOpenMenu);
         return TRUE;
