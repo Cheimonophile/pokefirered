@@ -71,6 +71,13 @@ void DisableWildEncounters(bool8 state)
     sWildEncountersDisabled = state;
 }
 
+// Stops at MAX_LEVEL, the highest level a Pokemon can have.
+void IncrementWildEncounterCount(void)
+{
+    if (gSaveBlock1Ptr->wildEncounterCount < MAX_LEVEL)
+        gSaveBlock1Ptr->wildEncounterCount++;
+}
+
 static u8 ChooseWildMonIndex_Land(void)
 {
     u8 rand = Random() % ENCOUNTER_CHANCE_LAND_MONS_TOTAL;
