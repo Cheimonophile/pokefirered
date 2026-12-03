@@ -3357,17 +3357,18 @@ static bool8 SpeciesShareType(u16 a, u16 b)
 }
 
 // Returns a species from the same Pokédex habitat as `species` whose base form shares at
-// least one type with the base form of `species`. Types are compared on base forms because
-// wild Pokémon appear in their base form, so a Pidgey never becomes a Butterfree that then
-// appears as a Caterpie. The pick may be `species` itself, and is deterministic for a given
-// `seed`, which carries the player's Trainer ID and the current location. If `species` is not
-// listed in any habitat, it is returned unchanged.
+// least one type with `species` itself, so a Marill looks for Water types. Candidates are
+// compared in their base form because wild Pokémon appear in their base form, so a Pidgey
+// never becomes a Butterfree that then appears as a Caterpie. The pick may be `species`
+// itself, and is deterministic for a given `seed`, which carries the player's Trainer ID and
+// the current location. If `species` is not listed in any habitat, or no habitat member
+// qualifies, it is returned unchanged.
 u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u32 seed)
 {
     u32 hasPreEvolution[(NUM_SPECIES + 31) / 32];
     int i, j, k, idx;
     int category = -1, flatIndex = 0;
-    u16 baseSpecies, candidate, chosen;
+    u16 candidate, chosen;
     u32 rng, weight, bestWeight;
 
     for (i = 0; i < NELEMS(gDexCategories); i++)
@@ -3388,14 +3389,13 @@ u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u32 seed)
         return species;
 
     FindSpeciesWithPreEvolutions(hasPreEvolution);
-    baseSpecies = GetBaseSpecies(species, hasPreEvolution);
 
     // Each habitat member gets a weight by hashing the seed, the position of `species` and the
     // member's own position; the heaviest member that shares a type wins. That is a uniform
     // pick among the members that share a type, made in one pass. Hashing the seed first
     // spreads each (Trainer ID, location) pair across the full 32-bit range, so adding
-    // positions never lands on another pair's value. `species` itself always shares a type,
-    // so some member always wins.
+    // positions never lands on another pair's value. If no member shares a type, `species` is
+    // returned unchanged.
     rng = HashU32(HashU32(seed) + flatIndex);
     chosen = species;
     bestWeight = 0;
@@ -3406,7 +3406,7 @@ u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u32 seed)
             candidate = gDexCategories[category].page[j].species[k];
             weight = HashU32(rng + idx);
             if (weight > bestWeight
-             && SpeciesShareType(GetBaseSpecies(candidate, hasPreEvolution), baseSpecies))
+             && SpeciesShareType(GetBaseSpecies(candidate, hasPreEvolution), species))
             {
                 chosen = candidate;
                 bestWeight = weight;
