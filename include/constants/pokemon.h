@@ -262,21 +262,27 @@
 #define BODY_COLOR_WHITE    8
 #define BODY_COLOR_PINK     9
 
+// Friendship a Pokémon needs for friendship and level-up evolutions
+#define FRIENDSHIP_EVO_THRESHOLD 220
+
+// Friendship above this is lowered to it when a Pokémon evolves (Clefairy's base friendship)
+#define MAX_FRIENDSHIP_AFTER_EVO 140
+
 // Evolution types
 #define EVO_FRIENDSHIP       1  // Pokémon levels up with friendship ≥ 220
 #define EVO_FRIENDSHIP_DAY   2  // Pokémon levels up during the day with friendship ≥ 220
 #define EVO_FRIENDSHIP_NIGHT 3  // Pokémon levels up at night with friendship ≥ 220
-#define EVO_LEVEL            4  // Pokémon reaches the specified level
+#define EVO_LEVEL            4  // Pokémon reaches the specified level with friendship ≥ 220
 #define EVO_TRADE            5  // Pokémon is traded
 #define EVO_TRADE_ITEM       6  // Pokémon is traded while it's holding the specified item
 #define EVO_ITEM             7  // specified item is used on Pokémon
-#define EVO_LEVEL_ATK_GT_DEF 8  // Pokémon reaches the specified level with attack > defense
-#define EVO_LEVEL_ATK_EQ_DEF 9  // Pokémon reaches the specified level with attack = defense
-#define EVO_LEVEL_ATK_LT_DEF 10 // Pokémon reaches the specified level with attack < defense
-#define EVO_LEVEL_SILCOON    11 // Pokémon reaches the specified level with a Silcoon personality value
-#define EVO_LEVEL_CASCOON    12 // Pokémon reaches the specified level with a Cascoon personality value
-#define EVO_LEVEL_NINJASK    13 // Pokémon reaches the specified level (special value for Ninjask)
-#define EVO_LEVEL_SHEDINJA   14 // Pokémon reaches the specified level (special value for Shedinja)
+#define EVO_LEVEL_ATK_GT_DEF 8  // Pokémon reaches the specified level with attack > defense and friendship ≥ 220
+#define EVO_LEVEL_ATK_EQ_DEF 9  // Pokémon reaches the specified level with attack = defense and friendship ≥ 220
+#define EVO_LEVEL_ATK_LT_DEF 10 // Pokémon reaches the specified level with attack < defense and friendship ≥ 220
+#define EVO_LEVEL_SILCOON    11 // Pokémon reaches the specified level with a Silcoon personality value and friendship ≥ 220
+#define EVO_LEVEL_CASCOON    12 // Pokémon reaches the specified level with a Cascoon personality value and friendship ≥ 220
+#define EVO_LEVEL_NINJASK    13 // Pokémon reaches the specified level with friendship ≥ 220 (special value for Ninjask)
+#define EVO_LEVEL_SHEDINJA   14 // Pokémon reaches the specified level with friendship ≥ 220 (special value for Shedinja)
 #define EVO_BEAUTY           15 // Pokémon levels up with beauty ≥ specified value
 
 #define EVOS_PER_MON 5
