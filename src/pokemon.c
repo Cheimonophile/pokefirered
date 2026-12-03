@@ -5063,6 +5063,16 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 type, u16 evolutionItem)
                 if (friendship >= FRIENDSHIP_EVO_THRESHOLD)
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
+            case EVO_FRIENDSHIP_MAX:
+                if (friendship >= MAX_FRIENDSHIP)
+                    targetSpecies = gEvolutionTable[species][i].targetSpecies;
+                break;
+            // The held item is removed by the evolution scene once the evolution completes,
+            // so a cancelled evolution doesn't use it up.
+            case EVO_FRIENDSHIP_MAX_ITEM:
+                if (friendship >= MAX_FRIENDSHIP && gEvolutionTable[species][i].param == heldItem)
+                    targetSpecies = gEvolutionTable[species][i].targetSpecies;
+                break;
             // FR/LG removed the time of day evolutions due to having no RTC.
             case EVO_FRIENDSHIP_DAY:
                 /*
