@@ -42,7 +42,7 @@ static u32 GetHabitatSwapSeed(void);
 static bool8 UnlockedTanobyOrAreNotInTanoby(void);
 static u32 GenerateUnownPersonalityByLetter(u8 letter);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
-static bool8 IsWildLevelAllowedByEncounterCount(u8 level);
+static u8 GetLowestAllowedWildLevel(void);
 static void ApplyFluteEncounterRateMod(u32 *rate);
 static u8 GetFluteEncounterRateModType(void);
 static void ApplyCleanseTagEncounterRateMod(u32 *rate);
@@ -67,6 +67,59 @@ static const u8 sUnownLetterSlots[][LAND_WILD_COUNT] = {
     {21, 21, 21, 22, 22, 22, 23, 23, 12, 12,  1,  1},
   //  Z   Z   Z   Z   Z   Z   Z   Z   Z   Z   Z   !
     {25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 26},
+};
+
+// Cumulative encounter chances of each table's slots: a slot's own chance is its entry minus
+// the one before it. The generated macros aren't parenthesized, so each one is wrapped here.
+static const u8 sLandSlotThresholds[LAND_WILD_COUNT] = {
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_0),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_1),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_2),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_3),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_4),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_5),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_6),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_7),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_8),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_9),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_10),
+    (ENCOUNTER_CHANCE_LAND_MONS_SLOT_11),
+};
+
+static const u8 sWaterSlotThresholds[WATER_WILD_COUNT] = {
+    (ENCOUNTER_CHANCE_WATER_MONS_SLOT_0),
+    (ENCOUNTER_CHANCE_WATER_MONS_SLOT_1),
+    (ENCOUNTER_CHANCE_WATER_MONS_SLOT_2),
+    (ENCOUNTER_CHANCE_WATER_MONS_SLOT_3),
+    (ENCOUNTER_CHANCE_WATER_MONS_SLOT_4),
+};
+
+static const u8 sRockSmashSlotThresholds[ROCK_WILD_COUNT] = {
+    (ENCOUNTER_CHANCE_ROCK_SMASH_MONS_SLOT_0),
+    (ENCOUNTER_CHANCE_ROCK_SMASH_MONS_SLOT_1),
+    (ENCOUNTER_CHANCE_ROCK_SMASH_MONS_SLOT_2),
+    (ENCOUNTER_CHANCE_ROCK_SMASH_MONS_SLOT_3),
+    (ENCOUNTER_CHANCE_ROCK_SMASH_MONS_SLOT_4),
+};
+
+// The fishing table holds the Old Rod's slots, then the Good Rod's, then the Super Rod's.
+static const u8 sOldRodSlotThresholds[] = {
+    (ENCOUNTER_CHANCE_FISHING_MONS_OLD_ROD_SLOT_0),
+    (ENCOUNTER_CHANCE_FISHING_MONS_OLD_ROD_SLOT_1),
+};
+
+static const u8 sGoodRodSlotThresholds[] = {
+    (ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_2),
+    (ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_3),
+    (ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_4),
+};
+
+static const u8 sSuperRodSlotThresholds[] = {
+    (ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_5),
+    (ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_6),
+    (ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_7),
+    (ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_8),
+    (ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_9),
 };
 
 void DisableWildEncounters(bool8 state)
@@ -130,45 +183,9 @@ static u8 ChooseWildMonIndex_WaterRock(void)
         return 4;
 }
 
-static u8 ChooseWildMonIndex_Fishing(u8 rod)
-{
-    u8 wildMonIndex = 0;
-    u8 rand = Random() % max(max(ENCOUNTER_CHANCE_FISHING_MONS_OLD_ROD_TOTAL, ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_TOTAL),
-                             ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_TOTAL);
-
-    switch (rod)
-    {
-    case OLD_ROD:
-        if (rand < ENCOUNTER_CHANCE_FISHING_MONS_OLD_ROD_SLOT_0)
-            wildMonIndex = 0;
-        else
-            wildMonIndex = 1;
-        break;
-    case GOOD_ROD:
-        if (rand < ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_2)
-            wildMonIndex = 2;
-        if (rand >= ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_2 && rand < ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_3)
-            wildMonIndex = 3;
-        if (rand >= ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_3 && rand < ENCOUNTER_CHANCE_FISHING_MONS_GOOD_ROD_SLOT_4)
-            wildMonIndex = 4;
-        break;
-    case SUPER_ROD:
-        if (rand < ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_5)
-            wildMonIndex = 5;
-        if (rand >= ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_5 && rand < ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_6)
-            wildMonIndex = 6;
-        if (rand >= ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_6 && rand < ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_7)
-            wildMonIndex = 7;
-        if (rand >= ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_7 && rand < ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_8)
-            wildMonIndex = 8;
-        if (rand >= ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_8 && rand < ENCOUNTER_CHANCE_FISHING_MONS_SUPER_ROD_SLOT_9)
-            wildMonIndex = 9;
-        break;
-    }
-    return wildMonIndex;
-}
-
-static u8 ChooseWildMonLevel(const struct WildPokemon * info)
+// Picks a level from the slot's range, leaving out any below lowestLevel. The caller makes
+// sure the range reaches lowestLevel.
+static u8 ChooseWildMonLevel(const struct WildPokemon * info, u8 lowestLevel)
 {
     u8 lo;
     u8 hi;
@@ -184,9 +201,53 @@ static u8 ChooseWildMonLevel(const struct WildPokemon * info)
         lo = info->maxLevel;
         hi = info->minLevel;
     }
+    if (lo < lowestLevel)
+        lo = lowestLevel;
     mod = hi - lo + 1;
     res = Random() % mod;
     return lo + res;
+}
+
+// Picks a slot in [firstSlot, firstSlot + numSlots) and a level for it, from what the wild
+// encounter count still allows. Each allowed slot keeps its chance from `thresholds` relative
+// to the other allowed slots. A slot whose level range only partly clears the gate is picked
+// at its full chance and given one of its allowed levels. Returns FALSE if no slot is allowed.
+static bool8 ChooseAllowedWildMon(const struct WildPokemonInfo * info, const u8 * thresholds,
+                                  u8 firstSlot, u8 numSlots, u8 * slotOut, u8 * levelOut)
+{
+    const struct WildPokemon * mon;
+    u8 lowestLevel = GetLowestAllowedWildLevel();
+    u8 i, chance, prevThreshold, total, roll;
+
+    total = 0;
+    prevThreshold = 0;
+    for (i = 0; i < numSlots; i++)
+    {
+        mon = &info->wildPokemon[firstSlot + i];
+        chance = thresholds[i] - prevThreshold;
+        prevThreshold = thresholds[i];
+        if (max(mon->minLevel, mon->maxLevel) >= lowestLevel)
+            total += chance;
+    }
+    if (total == 0)
+        return FALSE;
+
+    roll = Random() % total;
+    prevThreshold = 0;
+    for (i = 0; i < numSlots; i++)
+    {
+        mon = &info->wildPokemon[firstSlot + i];
+        chance = thresholds[i] - prevThreshold;
+        prevThreshold = thresholds[i];
+        if (max(mon->minLevel, mon->maxLevel) < lowestLevel)
+            continue;
+        if (roll < chance)
+            break;
+        roll -= chance;
+    }
+    *slotOut = firstSlot + i;
+    *levelOut = ChooseWildMonLevel(mon, lowestLevel);
+    return TRUE;
 }
 
 static u16 GetCurrentMapWildMonHeaderId(void)
@@ -313,24 +374,31 @@ u8 GetUnownLetterByPersonalityLoByte(u32 personality)
 #define WILD_CHECK_REPEL    0x1
 #define WILD_CHECK_KEEN_EYE 0x2
 
+// Rolls a Pokemon from the slots the wild encounter count still allows. Returns FALSE,
+// creating nothing, if it allows none of them or Repel keeps the rolled one away.
 static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8 flags)
 {
-    u8 slot = 0;
+    const u8 * thresholds;
+    u8 numSlots;
+    u8 slot;
     u8 level;
     switch (area)
     {
+    default:
     case WILD_AREA_LAND:
-        slot = ChooseWildMonIndex_Land();
+        thresholds = sLandSlotThresholds;
+        numSlots = NELEMS(sLandSlotThresholds);
         break;
     case WILD_AREA_WATER:
-        slot = ChooseWildMonIndex_WaterRock();
+        thresholds = sWaterSlotThresholds;
+        numSlots = NELEMS(sWaterSlotThresholds);
         break;
     case WILD_AREA_ROCKS:
-        slot = ChooseWildMonIndex_WaterRock();
+        thresholds = sRockSmashSlotThresholds;
+        numSlots = NELEMS(sRockSmashSlotThresholds);
         break;
     }
-    level = ChooseWildMonLevel(&info->wildPokemon[slot]);
-    if (!IsWildLevelAllowedByEncounterCount(level))
+    if (!ChooseAllowedWildMon(info, thresholds, 0, numSlots, &slot, &level))
         return FALSE;
     if (flags == WILD_CHECK_REPEL && !IsWildLevelAllowedByRepel(level))
     {
@@ -340,15 +408,34 @@ static bool8 TryGenerateWildMon(const struct WildPokemonInfo * info, u8 area, u8
     return TRUE;
 }
 
-// Rolls the Pokemon that bites. Returns FALSE, creating nothing, if its
-// original level is blocked by the wild encounter count.
+// Rolls the Pokemon that bites, from the slots this rod can hook that the wild encounter
+// count still allows. Returns FALSE, creating nothing, if it allows none of them.
 bool8 TryGenerateFishingWildMon(u8 rod)
 {
     const struct WildPokemonInfo * info = gWildMonHeaders[GetCurrentMapWildMonHeaderId()].fishingMonsInfo;
-    u8 slot = ChooseWildMonIndex_Fishing(rod);
-    u8 level = ChooseWildMonLevel(&info->wildPokemon[slot]);
+    const u8 * thresholds;
+    u8 firstSlot, numSlots, slot, level;
 
-    if (!IsWildLevelAllowedByEncounterCount(level))
+    switch (rod)
+    {
+    default:
+    case OLD_ROD:
+        thresholds = sOldRodSlotThresholds;
+        firstSlot = 0;
+        numSlots = NELEMS(sOldRodSlotThresholds);
+        break;
+    case GOOD_ROD:
+        thresholds = sGoodRodSlotThresholds;
+        firstSlot = NELEMS(sOldRodSlotThresholds);
+        numSlots = NELEMS(sGoodRodSlotThresholds);
+        break;
+    case SUPER_ROD:
+        thresholds = sSuperRodSlotThresholds;
+        firstSlot = NELEMS(sOldRodSlotThresholds) + NELEMS(sGoodRodSlotThresholds);
+        numSlots = NELEMS(sSuperRodSlotThresholds);
+        break;
+    }
+    if (!ChooseAllowedWildMon(info, thresholds, firstSlot, numSlots, &slot, &level))
         return FALSE;
     GenerateWildMon(info->wildPokemon[slot].species, level, slot);
     return TRUE;
@@ -676,13 +763,14 @@ static bool8 IsWildLevelAllowedByRepel(u8 wildLevel)
     return FALSE;
 }
 
-// Blocks a wild Pokemon whose original level is at or below the wild encounter count.
-// Safari Zone and Pokemon Tower ghost battles don't raise the count, so they aren't blocked.
-static bool8 IsWildLevelAllowedByEncounterCount(u8 level)
+// The lowest original level a wild Pokemon can have and still appear: one above the wild
+// encounter count. Safari Zone and Pokemon Tower ghost battles don't raise the count, so
+// every level is allowed there.
+static u8 GetLowestAllowedWildLevel(void)
 {
     if (!IsStandardWildBattleArea())
-        return TRUE;
-    return level > gSaveBlock1Ptr->wildEncounterCount;
+        return 0;
+    return gSaveBlock1Ptr->wildEncounterCount + 1;
 }
 
 // For one of the current map's encounter tables (WILD_AREA_*): how many more wild battles
