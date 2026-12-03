@@ -547,6 +547,17 @@ static void CB2_TradeEvolutionSceneUpdate(void)
     RunTasks();
 }
 
+static void CapFriendshipAfterEvolution(struct Pokemon *mon)
+{
+    u8 friendship = GetMonData(mon, MON_DATA_FRIENDSHIP);
+
+    if (friendship > MAX_FRIENDSHIP_AFTER_EVO)
+    {
+        friendship = MAX_FRIENDSHIP_AFTER_EVO;
+        SetMonData(mon, MON_DATA_FRIENDSHIP, &friendship);
+    }
+}
+
 static void CreateShedinja(u16 preEvoSpecies, struct Pokemon* mon)
 {
     u32 data = 0;
@@ -777,6 +788,7 @@ static void Task_EvolutionScene(u8 taskId)
             PlayBGM(MUS_EVOLVED);
             gTasks[taskId].tState++;
             SetMonData(mon, MON_DATA_SPECIES, (void *)(&gTasks[taskId].tPostEvoSpecies));
+            CapFriendshipAfterEvolution(mon);
             CalculateMonStats(mon);
             EvolutionRenameMon(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
             GetSetPokedexFlag(SpeciesToNationalPokedexNum(gTasks[taskId].tPostEvoSpecies), FLAG_SET_SEEN);
@@ -1211,6 +1223,7 @@ static void Task_TradeEvolutionScene(u8 taskId)
             PlayFanfare(MUS_EVOLVED);
             gTasks[taskId].tState++;
             SetMonData(mon, MON_DATA_SPECIES, (&gTasks[taskId].tPostEvoSpecies));
+            CapFriendshipAfterEvolution(mon);
             CalculateMonStats(mon);
             EvolutionRenameMon(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
             GetSetPokedexFlag(SpeciesToNationalPokedexNum(gTasks[taskId].tPostEvoSpecies), FLAG_SET_SEEN);

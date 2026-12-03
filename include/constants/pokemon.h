@@ -265,6 +265,9 @@
 // Friendship a Pokémon needs for friendship and level-up evolutions
 #define FRIENDSHIP_EVO_THRESHOLD 220
 
+// Friendship above this is lowered to it when a Pokémon evolves (Clefairy's base friendship)
+#define MAX_FRIENDSHIP_AFTER_EVO 140
+
 // Evolution types
 #define EVO_FRIENDSHIP       1  // Pokémon levels up with friendship ≥ 220
 #define EVO_FRIENDSHIP_DAY   2  // Pokémon levels up during the day with friendship ≥ 220
