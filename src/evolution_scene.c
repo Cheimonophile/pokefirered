@@ -547,12 +547,15 @@ static void CB2_TradeEvolutionSceneUpdate(void)
     RunTasks();
 }
 
-// A level-up evolution lowers friendship to that evolution's threshold (70 + 3 × its level).
-// Any other evolution lowers it to MAX_FRIENDSHIP_AFTER_EVO.
-static void CapFriendshipAfterEvolution(struct Pokemon *mon, u16 preEvoSpecies, u16 postEvoSpecies)
+// Applied once a Pokémon has evolved:
+// - A level-up evolution lowers friendship to that evolution's threshold (70 + 3 × its level).
+//   Any other evolution lowers it to MAX_FRIENDSHIP_AFTER_EVO.
+// - An EVO_FRIENDSHIP_MAX_ITEM evolution uses up the held item.
+static void ApplyPostEvolutionEffects(struct Pokemon *mon, u16 preEvoSpecies, u16 postEvoSpecies)
 {
     u8 friendship = GetMonData(mon, MON_DATA_FRIENDSHIP);
     u16 cap = MAX_FRIENDSHIP_AFTER_EVO;
+    u16 heldItem = ITEM_NONE;
     int i;
 
     for (i = 0; i < EVOS_PER_MON; i++)
@@ -569,6 +572,9 @@ static void CapFriendshipAfterEvolution(struct Pokemon *mon, u16 preEvoSpecies, 
             case EVO_LEVEL_CASCOON:
             case EVO_LEVEL_NINJASK:
                 cap = LEVEL_EVO_FRIENDSHIP_THRESHOLD(gEvolutionTable[preEvoSpecies][i].param);
+                break;
+            case EVO_FRIENDSHIP_MAX_ITEM:
+                SetMonData(mon, MON_DATA_HELD_ITEM, &heldItem);
                 break;
             }
             break;
@@ -812,7 +818,7 @@ static void Task_EvolutionScene(u8 taskId)
             PlayBGM(MUS_EVOLVED);
             gTasks[taskId].tState++;
             SetMonData(mon, MON_DATA_SPECIES, (void *)(&gTasks[taskId].tPostEvoSpecies));
-            CapFriendshipAfterEvolution(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
+            ApplyPostEvolutionEffects(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
             CalculateMonStats(mon);
             EvolutionRenameMon(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
             GetSetPokedexFlag(SpeciesToNationalPokedexNum(gTasks[taskId].tPostEvoSpecies), FLAG_SET_SEEN);
@@ -1247,7 +1253,7 @@ static void Task_TradeEvolutionScene(u8 taskId)
             PlayFanfare(MUS_EVOLVED);
             gTasks[taskId].tState++;
             SetMonData(mon, MON_DATA_SPECIES, (&gTasks[taskId].tPostEvoSpecies));
-            CapFriendshipAfterEvolution(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
+            ApplyPostEvolutionEffects(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
             CalculateMonStats(mon);
             EvolutionRenameMon(mon, gTasks[taskId].tPreEvoSpecies, gTasks[taskId].tPostEvoSpecies);
             GetSetPokedexFlag(SpeciesToNationalPokedexNum(gTasks[taskId].tPostEvoSpecies), FLAG_SET_SEEN);
