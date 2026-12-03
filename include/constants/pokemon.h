@@ -271,7 +271,9 @@
 #define LEVEL_EVO_FRIENDSHIP_PER_LEVEL 3
 #define LEVEL_EVO_FRIENDSHIP_THRESHOLD(evoLevel) (LEVEL_EVO_FRIENDSHIP_BASE + (evoLevel) * LEVEL_EVO_FRIENDSHIP_PER_LEVEL)
 
-// Friendship above this is lowered to it when a Pokémon evolves (Clefairy's base friendship)
+// Friendship above this is lowered to it when a Pokémon evolves by a method other than level-up
+// (Clefairy's base friendship). A level-up evolution lowers it to that evolution's
+// LEVEL_EVO_FRIENDSHIP_THRESHOLD instead.
 #define MAX_FRIENDSHIP_AFTER_EVO 140
 
 // Evolution types
