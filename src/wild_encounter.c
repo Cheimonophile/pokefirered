@@ -72,9 +72,12 @@ void DisableWildEncounters(bool8 state)
     sWildEncountersDisabled = state;
 }
 
-// Stops at MAX_LEVEL, the highest level a Pokemon can have.
+// Starts counting once the player has the Pokedex, and stops at MAX_LEVEL,
+// the highest level a Pokemon can have.
 void IncrementWildEncounterCount(void)
 {
+    if (!FlagGet(FLAG_SYS_POKEDEX_GET))
+        return;
     if (gSaveBlock1Ptr->wildEncounterCount < MAX_LEVEL)
         gSaveBlock1Ptr->wildEncounterCount++;
 }
