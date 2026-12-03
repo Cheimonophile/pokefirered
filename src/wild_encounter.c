@@ -13,6 +13,7 @@
 #include "script.h"
 #include "link.h"
 #include "quest_log.h"
+#include "pokedex_screen.h"
 #include "constants/maps.h"
 #include "constants/abilities.h"
 #include "constants/items.h"
@@ -37,6 +38,7 @@ static EWRAM_DATA bool8 sWildEncountersDisabled = FALSE;
 extern const struct Evolution gEvolutionTable[][EVOS_PER_MON];
 
 static u16 GetWildBaseSpecies(u16 species);
+static u32 GetHabitatSwapSeed(void);
 static bool8 UnlockedTanobyOrAreNotInTanoby(void);
 static u32 GenerateUnownPersonalityByLetter(u8 letter);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
@@ -262,11 +264,23 @@ static u16 GetWildBaseSpecies(u16 species)
     return species;
 }
 
+// Seed for the habitat-sibling swap: the Trainer ID in the high half and the region map
+// section in the low half, so each save gets its own swaps at each named location, shared
+// by all of that location's floors and areas.
+static u32 GetHabitatSwapSeed(void)
+{
+    u32 trainerId = gSaveBlock2Ptr->playerTrainerId[0]
+                  | (gSaveBlock2Ptr->playerTrainerId[1] << 8);
+    return (trainerId << 16) | GetCurrentRegionMapSectionId();
+}
+
 static void GenerateWildMon(u16 species, u8 level, u8 slot)
 {
     u32 personality;
     s8 chamber;
     ZeroEnemyPartyMons();
+    if (species != SPECIES_UNOWN)
+        species = DexScreen_GetHabitatSiblingSpecies(species, GetHabitatSwapSeed());
     species = GetWildBaseSpecies(species);
     level = 1;
     if (species != SPECIES_UNOWN)

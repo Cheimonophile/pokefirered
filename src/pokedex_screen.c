@@ -20,6 +20,9 @@
 #include "constants/sound.h"
 #include "pokedex_area_markers.h"
 #include "field_specials.h"
+#include "random.h"
+
+extern const struct Evolution gEvolutionTable[][EVOS_PER_MON];
 
 #define TAG_AREA_MARKERS 2001
 
@@ -3284,6 +3287,133 @@ static u8 DexScreen_LookUpCategoryBySpecies(u16 species)
         }
     }
     return TRUE;
+}
+
+// MurmurHash3's 32-bit finalizer: every input bit affects every output bit, so
+// neighbouring inputs (adjacent locations, adjacent species) give unrelated outputs.
+static u32 HashU32(u32 x)
+{
+    x ^= x >> 16;
+    x *= 0x85EBCA6B;
+    x ^= x >> 13;
+    x *= 0xC2B2AE35;
+    x ^= x >> 16;
+    return x;
+}
+
+// Sets the bit for every species that another species evolves into. One sweep of the
+// evolution table lets GetBaseSpecies recognise base forms without searching for them.
+static void FindSpeciesWithPreEvolutions(u32 *bits)
+{
+    int i, j;
+    u16 target;
+
+    for (i = 0; i < (NUM_SPECIES + 31) / 32; i++)
+        bits[i] = 0;
+    for (i = 1; i < NUM_SPECIES; i++)
+        for (j = 0; j < EVOS_PER_MON; j++)
+        {
+            target = gEvolutionTable[i][j].targetSpecies;
+            if (target != SPECIES_NONE)
+                bits[target / 32] |= 1u << (target % 32);
+        }
+}
+
+// Returns the species that evolves into `species`, or SPECIES_NONE. The search runs downward
+// from `species` and wraps around: a pre-evolution usually sits just below its evolution, so
+// most searches end within a row or two.
+static u16 GetPreEvolution(u16 species)
+{
+    u16 i = species;
+    int j;
+
+    do
+    {
+        if (--i == SPECIES_NONE)
+            i = NUM_SPECIES - 1;
+        for (j = 0; j < EVOS_PER_MON; j++)
+            if (gEvolutionTable[i][j].targetSpecies == species)
+                return i;
+    } while (i != species);
+
+    return SPECIES_NONE;
+}
+
+// Follows pre-evolutions back to the first form (Raichu -> Pichu), the form wild Pokémon
+// appear in.
+static u16 GetBaseSpecies(u16 species, const u32 *hasPreEvolution)
+{
+    while (hasPreEvolution[species / 32] & (1u << (species % 32)))
+        species = GetPreEvolution(species);
+    return species;
+}
+
+static bool8 SpeciesShareType(u16 a, u16 b)
+{
+    u8 a1 = gSpeciesInfo[a].types[0], a2 = gSpeciesInfo[a].types[1];
+    u8 b1 = gSpeciesInfo[b].types[0], b2 = gSpeciesInfo[b].types[1];
+
+    return a1 == b1 || a1 == b2 || a2 == b1 || a2 == b2;
+}
+
+// Returns a species from the same Pokédex habitat as `species` whose base form shares at
+// least one type with `species` itself, so a Marill looks for Water types. Candidates are
+// compared in their base form because wild Pokémon appear in their base form, so a Pidgey
+// never becomes a Butterfree that then appears as a Caterpie. The pick may be `species`
+// itself, and is deterministic for a given `seed`, which carries the player's Trainer ID and
+// the current location. If `species` is not listed in any habitat, or no habitat member
+// qualifies, it is returned unchanged.
+u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u32 seed)
+{
+    u32 hasPreEvolution[(NUM_SPECIES + 31) / 32];
+    int i, j, k, idx;
+    int category = -1, flatIndex = 0;
+    u16 candidate, chosen;
+    u32 rng, weight, bestWeight;
+
+    for (i = 0; i < NELEMS(gDexCategories); i++)
+    {
+        idx = 0;
+        for (j = 0; j < gDexCategories[i].count; j++)
+            for (k = 0; k < gDexCategories[i].page[j].count; k++, idx++)
+                if (gDexCategories[i].page[j].species[k] == species)
+                {
+                    category = i;
+                    flatIndex = idx;
+                }
+        if (category == i)
+            break;
+    }
+
+    if (category < 0)
+        return species;
+
+    FindSpeciesWithPreEvolutions(hasPreEvolution);
+
+    // Each habitat member gets a weight by hashing the seed, the position of `species` and the
+    // member's own position; the heaviest member that shares a type wins. That is a uniform
+    // pick among the members that share a type, made in one pass. Hashing the seed first
+    // spreads each (Trainer ID, location) pair across the full 32-bit range, so adding
+    // positions never lands on another pair's value. If no member shares a type, `species` is
+    // returned unchanged.
+    rng = HashU32(HashU32(seed) + flatIndex);
+    chosen = species;
+    bestWeight = 0;
+    idx = 0;
+    for (j = 0; j < gDexCategories[category].count; j++)
+        for (k = 0; k < gDexCategories[category].page[j].count; k++, idx++)
+        {
+            candidate = gDexCategories[category].page[j].species[k];
+            weight = HashU32(rng + idx);
+            if (weight > bestWeight
+             && SpeciesShareType(GetBaseSpecies(candidate, hasPreEvolution), species))
+            {
+                chosen = candidate;
+                bestWeight = weight;
+            }
+        }
+
+    return chosen;
 }
 
 static u8 DexScreen_PageNumberToRenderablePages(u16 page)
