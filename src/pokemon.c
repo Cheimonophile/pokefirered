@@ -5022,6 +5022,11 @@ static u8 GetNatureFromPersonality(u32 personality)
     return personality % NUM_NATURES;
 }
 
+static bool8 MeetsLevelEvoRequirements(u16 evoLevel, u8 level, u16 friendship)
+{
+    return evoLevel <= level && friendship > LEVEL_EVO_FRIENDSHIP_THRESHOLD(evoLevel);
+}
+
 u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 type, u16 evolutionItem)
 {
     int i;
@@ -5074,34 +5079,34 @@ u16 GetEvolutionTargetSpecies(struct Pokemon *mon, u8 type, u16 evolutionItem)
                 */
                 break;
             case EVO_LEVEL:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship))
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL_ATK_GT_DEF:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship))
                     if (GetMonData(mon, MON_DATA_ATK, NULL) > GetMonData(mon, MON_DATA_DEF, NULL))
                         targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL_ATK_EQ_DEF:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship))
                     if (GetMonData(mon, MON_DATA_ATK, NULL) == GetMonData(mon, MON_DATA_DEF, NULL))
                         targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL_ATK_LT_DEF:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship))
                     if (GetMonData(mon, MON_DATA_ATK, NULL) < GetMonData(mon, MON_DATA_DEF, NULL))
                         targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL_SILCOON:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD && (upperPersonality % 10) <= 4)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship) && (upperPersonality % 10) <= 4)
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL_CASCOON:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD && (upperPersonality % 10) > 4)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship) && (upperPersonality % 10) > 4)
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_LEVEL_NINJASK:
-                if (gEvolutionTable[species][i].param <= level && friendship >= FRIENDSHIP_EVO_THRESHOLD)
+                if (MeetsLevelEvoRequirements(gEvolutionTable[species][i].param, level, friendship))
                     targetSpecies = gEvolutionTable[species][i].targetSpecies;
                 break;
             case EVO_BEAUTY:
