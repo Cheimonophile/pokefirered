@@ -3287,11 +3287,23 @@ static u8 DexScreen_LookUpCategoryBySpecies(u16 species)
     return TRUE;
 }
 
+// MurmurHash3's 32-bit finalizer: every input bit affects every output bit, so
+// neighbouring inputs (adjacent locations, adjacent species) give unrelated outputs.
+static u32 HashU32(u32 x)
+{
+    x ^= x >> 16;
+    x *= 0x85EBCA6B;
+    x ^= x >> 13;
+    x *= 0xC2B2AE35;
+    x ^= x >> 16;
+    return x;
+}
+
 // Returns a different species from the same Pokédex habitat as `species`, chosen
-// deterministically by mixing the species' position within the habitat with `seed` (the
-// player's Trainer ID) through the seeded LCG. If `species` is not listed in any habitat, it
-// is returned unchanged.
-u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u16 seed)
+// deterministically by hashing the species' position within the habitat together with
+// `seed`, which carries the player's Trainer ID and the current location. If `species` is
+// not listed in any habitat, it is returned unchanged.
+u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u32 seed)
 {
     int i, j, k, idx;
     int category = -1, flatIndex = 0, total = 0, target;
@@ -3317,9 +3329,10 @@ u16 DexScreen_GetHabitatSiblingSpecies(u16 species, u16 seed)
     if (category < 0 || total == 0)
         return species;
 
-    // Two LCG steps give good per-species scatter; flatIndex differentiates each species in
-    // the habitat, seed (Trainer ID) differentiates each save.
-    rng = ISO_RANDOMIZE2(ISO_RANDOMIZE1(seed + flatIndex));
+    // Hashing the seed first spreads each (Trainer ID, location) pair across the full 32-bit
+    // range, so adding flatIndex never lands on another pair's value; the second hash gives
+    // each species in the habitat an independent pick.
+    rng = HashU32(HashU32(seed) + flatIndex);
     target = (rng >> 16) % total;
 
     idx = 0;
